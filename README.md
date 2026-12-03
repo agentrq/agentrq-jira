@@ -13,7 +13,9 @@ On an issue, choose **••• → Send to AgentRQ**:
 
 3. The task's title is the issue's key and summary. Its body holds the issue's details, its description, a link back to Jira, and every comment made so far.
 
-Open the action again on that issue and it links to the task. From there:
+Open the action again on that issue and it links to the task. From there, sending the comments made since is **optional**: nothing reaches AgentRQ until you press a button, so to send nothing, close the dialog with its **×**.
+
+![The dialog for an issue already sent: a link to the task, Send new comments, and Send as a new task](assets/sent-dialog.png)
 
 - **Send new comments** posts each comment made since, oldest first, as a reply on the task, so the agent reads it. A comment is sent once: an edit to it later is not sent again.
 - **Send as a new task** forgets the task, so the issue can be sent again, to any workspace.
