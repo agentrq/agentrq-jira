@@ -2,6 +2,7 @@
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { resolve } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { REDIRECT_URI, configure, instructions, main } from '../scripts/configure.mjs';
 
@@ -116,7 +117,7 @@ describe('run as a script', () => {
     const argv = process.argv;
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      process.argv = [argv[0], new URL('../scripts/configure.mjs', import.meta.url).pathname];
+      process.argv = [argv[0], resolve('scripts/configure.mjs')];
       vi.resetModules();
       await import('../scripts/configure.mjs');
       expect(process.exitCode).toBe(2);

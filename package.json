@@ -6,6 +6,7 @@
   "license": "AGPL-3.0-only",
   "scripts": {
     "configure": "node scripts/configure.mjs",
+    "copyright": "node scripts/copyright.mjs",
     "test": "vitest run --coverage"
   },
   "dependencies": {
