@@ -50,7 +50,10 @@ The server must be reachable from the internet over `https://`, since Atlassian'
 ```sh
 npm ci
 npm test    # unit tests, with 100% coverage required
+npm run copyright   # every tracked source file carries the notice; `-- --fix` adds it
 ```
+
+Pull requests also run the agentrq repository's other checks: a licence review of changed dependencies, and CodeQL.
 
 `src/` holds the app: `index.js` wires Forge to `app.js`, the dialog's calls; `agentrq.js` is the MCP client, `jira.js` reads the issue, `task.js` writes the task, and `adf.js` turns Jira's rich text into markdown. `src/frontend/` is the dialog (UI Kit).
 

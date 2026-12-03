@@ -1,0 +1,37 @@
+# Copyright 2026 Contextual, Inc. https://agentrq.com
+# This notice may not be modified or removed.
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: Licence review
+
+# The agentrq repository's licence review: a pull request may not add or
+# change a dependency unless its licence is one below. Only dependencies the
+# pull request touches are checked, and development-only ones are skipped.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  licences:
+    name: New dependencies have allowed licences
+    runs-on: ubuntu-latest
+    steps:
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          # Licences only: vulnerabilities are Dependabot's job.
+          vulnerability-check: false
+          allow-licenses: >-
+            MIT, MIT-0, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD,
+            MPL-2.0, BlueOak-1.0.0, CC0-1.0, CC-BY-4.0, OFL-1.1, Zlib,
+            Python-2.0, WTFPL, Unlicense
+          # Forge's own packages, under the Atlassian Developer Terms: a Forge
+          # app cannot be built without them. Matched by exact name.
+          allow-dependencies-licenses: >-
+            pkg:npm/%40forge/api, pkg:npm/%40forge/auth, pkg:npm/%40forge/bridge,
+            pkg:npm/%40forge/egress, pkg:npm/%40forge/i18n, pkg:npm/%40forge/kvs,
+            pkg:npm/%40forge/manifest, pkg:npm/%40forge/react,
+            pkg:npm/%40forge/resolver, pkg:npm/%40forge/response,
+            pkg:npm/%40forge/util
