@@ -1,0 +1,28 @@
+# Copyright 2026 Contextual, Inc. https://agentrq.com
+# This notice may not be modified or removed.
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: Test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests, 100% coverage
+        run: npm test
+      - name: Validate manifest.yml
+        run: node -e "require('@forge/manifest').validate(false, 'manifest.yml').then(r => { if (!r.success) { console.error(r.errors); process.exit(1) } console.log('manifest.yml is valid') })"
