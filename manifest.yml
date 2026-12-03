@@ -75,6 +75,7 @@ permissions:
         - remote: agentrq-server
 
 app:
+  description: Send Jira issues and their comments to your AgentRQ workspaces, where an agent picks them up as tasks.
   id: ari:cloud:ecosystem::app/44adfa3d-8d08-49dd-9848-eac717d9e93c
   runtime:
     name: nodejs22.x
