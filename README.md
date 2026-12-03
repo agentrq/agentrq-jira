@@ -4,6 +4,8 @@ A Jira Cloud app that sends an issue, with its comments, to a workspace of your 
 
 On an issue, choose **••• → Send to AgentRQ**:
 
+![An issue's ••• menu in Jira, with Send to AgentRQ near the bottom](assets/send-to-agentrq.png)
+
 1. The first time, choose **Connect AgentRQ** and allow the app on AgentRQ's consent page. Each Jira user connects their own AgentRQ account.
 2. Pick a workspace, and whether the task is for the agent or for you, then choose **Send to AgentRQ**.
 3. The task's title is the issue's key and summary. Its body holds the issue's details, its description, a link back to Jira, and every comment made so far.
