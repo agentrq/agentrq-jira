@@ -70,7 +70,7 @@ function list(node, indent) {
 
 function table(node, indent) {
   const rows = (node.content ?? []).map((row) =>
-    (row.content ?? []).map((cell) => blocks(cell.content).replace(/\n+/g, ' ').replace(/\|/g, '\\|')),
+    (row.content ?? []).map((cell) => blocks(cell.content).replace(/\n+/g, ' ').replace(/[\\|]/g, '\\$&')),
   );
   if (rows.length === 0) return '';
   const width = Math.max(...rows.map((r) => r.length));

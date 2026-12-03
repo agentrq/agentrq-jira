@@ -77,12 +77,16 @@ describe('adfToMarkdown', () => {
     expect(out).toBe('```go\nfmt.Println(1)\n```\n\n```\n\n```\n\n```\n\n```\n\n> said\n>\n> more\n\n---');
   });
 
-  it('writes tables, padding short rows and escaping pipes', () => {
+  it('writes tables, padding short rows and escaping pipes and backslashes', () => {
     const cell = (text) => ({ type: 'tableCell', content: [p(t(text))] });
     const row = (...cells) => ({ type: 'tableRow', content: cells });
     const out = adfToMarkdown(doc({ type: 'table', content: [row(cell('a'), cell('b|c')), row(cell('1')), { type: 'tableRow' }] }));
     expect(out).toBe('| a | b\\|c |\n| --- | --- |\n| 1 |  |\n|  |  |');
     expect(adfToMarkdown(doc({ type: 'table' }))).toBe('');
+    // A backslash before a pipe would otherwise escape our escape and split the cell.
+    expect(adfToMarkdown(doc({ type: 'table', content: [row(cell('a\\|b'), cell('C:\\dir'))] }))).toBe(
+      '| a\\\\\\|b | C:\\\\dir |\n| --- | --- |',
+    );
   });
 
   it('opens expands and panels, and notes attached files', () => {
