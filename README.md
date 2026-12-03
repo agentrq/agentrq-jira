@@ -4,11 +4,18 @@ A Jira Cloud app that sends an issue, with its comments, to a workspace of your 
 
 On an issue, choose **••• → Send to AgentRQ**:
 
+![An issue in Jira: open the ••• menu, then choose Send to AgentRQ](assets/send-to-agentrq.png)
+
 1. The first time, choose **Connect AgentRQ** and allow the app on AgentRQ's consent page. Each Jira user connects their own AgentRQ account.
 2. Pick a workspace, and whether the task is for the agent or for you, then choose **Send to AgentRQ**.
+
+   ![The Send to AgentRQ dialog: pick a workspace, choose who gets the task, then send it](assets/send-dialog.png)
+
 3. The task's title is the issue's key and summary. Its body holds the issue's details, its description, a link back to Jira, and every comment made so far.
 
-Open the action again on that issue and it links to the task. From there:
+Open the action again on that issue and it links to the task. From there, sending the comments made since is **optional**: nothing reaches AgentRQ until you press a button, so to send nothing, close the dialog with its **×**.
+
+![The dialog for an issue already sent: open the task, optionally send the comments made since, or close it with × to send nothing](assets/sent-dialog.png)
 
 - **Send new comments** posts each comment made since, oldest first, as a reply on the task, so the agent reads it. A comment is sent once: an edit to it later is not sent again.
 - **Send as a new task** forgets the task, so the issue can be sent again, to any workspace.
