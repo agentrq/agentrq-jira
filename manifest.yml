@@ -1,0 +1,80 @@
+# Copyright 2026 Contextual, Inc. https://agentrq.com
+# This notice may not be modified or removed.
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# The defaults talk to agentrq.com. For your own AgentRQ server, run
+# `npm run configure -- https://mcp.your-domain.com` and deploy with the
+# variables it prints (see README.md).
+environment:
+  variables:
+    - key: AGENTRQ_MCP_ORIGIN
+      default: https://mcp.agentrq.com
+    - key: AGENTRQ_AUTHORIZE_PATH
+      default: /oauth2/authorize
+    - key: AGENTRQ_TOKEN_PATH
+      default: /oauth2/token
+    - key: AGENTRQ_CLIENT_ID
+      default: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkeW5hbWljX2NsaWVudCIsImF1ZCI6WyJkeW5hbWljX2NsaWVudCJdLCJleHAiOjIxMTE2MzQxMTksInJlZGlyZWN0X3VyaXMiOlsiaHR0cHM6Ly9pZC5hdGxhc3NpYW4uY29tL291dGJvdW5kQXV0aC9maW5pc2giXSwiY2xpZW50X25hbWUiOiJBZ2VudFJRIGZvciBKaXJhIn0.AQr_Ss8m6tsKLvy_AS2UE69uB9whYU0bI5Fyg8MxZO0
+
+modules:
+  jira:issueAction:
+    - key: send-to-agentrq
+      title: Send to AgentRQ
+      resource: main
+      render: native
+      resolver:
+        function: resolver
+  function:
+    - key: resolver
+      handler: index.handler
+      providers:
+        auth:
+          - agentrq
+    - key: agentrq-profile
+      handler: index.profile
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+
+providers:
+  auth:
+    - key: agentrq
+      name: AgentRQ
+      type: oauth2
+      clientId: ${AGENTRQ_CLIENT_ID}
+      pkce: true
+      scopes:
+        - supervisor-mcp
+      remotes:
+        - agentrq
+      bearerMethod: authorization-header
+      actions:
+        authorization:
+          remote: agentrq
+          path: ${AGENTRQ_AUTHORIZE_PATH}
+        exchange:
+          remote: agentrq
+          path: ${AGENTRQ_TOKEN_PATH}
+        retrieveProfile:
+          remote: agentrq
+          path: /.well-known/oauth-protected-resource/mcp
+          function: agentrq-profile
+
+remotes:
+  - key: agentrq
+    baseUrl: ${AGENTRQ_MCP_ORIGIN}
+
+permissions:
+  scopes:
+    - read:jira-work
+    - storage:app
+  external:
+    fetch:
+      backend:
+        - remote: agentrq
+
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
