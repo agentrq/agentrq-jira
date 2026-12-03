@@ -31,6 +31,8 @@ forge install             # pick Jira and your site
 
 For production, add `-e production` to `deploy`, `providers configure` and `install`.
 
+The app's icon is `assets/icon.png`: upload it in the [developer console](https://developer.atlassian.com/console/myapps/), on the app's page, since Forge sets an icon nowhere else.
+
 `manifest.yml` is set up for agentrq.com. To use your own AgentRQ server, see below.
 
 ## Your own AgentRQ server

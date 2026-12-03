@@ -13,7 +13,7 @@ import { createJira } from './jira.js';
 // PROVIDER and REMOTE are the keys manifest.yml gives AgentRQ's OAuth
 // provider and its server.
 export const PROVIDER = 'agentrq';
-export const REMOTE = 'agentrq';
+export const REMOTE = 'agentrq-server';
 export const DEFAULT_APP_URL = 'https://app.agentrq.com';
 
 // appForRequest builds the app for one call: Forge's user-bound APIs exist

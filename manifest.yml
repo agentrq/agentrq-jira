@@ -47,22 +47,22 @@ providers:
       scopes:
         - supervisor-mcp
       remotes:
-        - agentrq
+        - agentrq-server
       bearerMethod: authorization-header
       actions:
         authorization:
-          remote: agentrq
+          remote: agentrq-server
           path: ${AGENTRQ_AUTHORIZE_PATH}
         exchange:
-          remote: agentrq
+          remote: agentrq-server
           path: ${AGENTRQ_TOKEN_PATH}
         retrieveProfile:
-          remote: agentrq
+          remote: agentrq-server
           path: /.well-known/oauth-protected-resource/mcp
           function: agentrq-profile
 
 remotes:
-  - key: agentrq
+  - key: agentrq-server
     baseUrl: ${AGENTRQ_MCP_ORIGIN}
 
 permissions:
@@ -72,9 +72,10 @@ permissions:
   external:
     fetch:
       backend:
-        - remote: agentrq
+        - remote: agentrq-server
 
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  description: Send Jira issues and their comments to your AgentRQ workspaces, where an agent picks them up as tasks.
+  id: ari:cloud:ecosystem::app/44adfa3d-8d08-49dd-9848-eac717d9e93c
   runtime:
     name: nodejs22.x
