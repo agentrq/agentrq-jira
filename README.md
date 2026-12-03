@@ -8,6 +8,9 @@ On an issue, choose **••• → Send to AgentRQ**:
 
 1. The first time, choose **Connect AgentRQ** and allow the app on AgentRQ's consent page. Each Jira user connects their own AgentRQ account.
 2. Pick a workspace, and whether the task is for the agent or for you, then choose **Send to AgentRQ**.
+
+   ![The Send to AgentRQ dialog: a workspace picker, and whether the task goes to the agent or to you](assets/send-dialog.png)
+
 3. The task's title is the issue's key and summary. Its body holds the issue's details, its description, a link back to Jira, and every comment made so far.
 
 Open the action again on that issue and it links to the task. From there:
