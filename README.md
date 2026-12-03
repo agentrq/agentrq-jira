@@ -19,7 +19,13 @@ The app reads the issue as the person who sends it, so it never sends a comment 
 
 ## Install it
 
-You need Node.js 22 or later, the Forge CLI (`npm install -g @forge/cli`) and an Atlassian developer account (`forge login`).
+A Jira site admin installs it from **[this installation link][install]**: sign in to Atlassian, pick the Jira site, and choose **Install**. The app asks to read Jira issues, to keep its own storage, and to talk to `mcp.agentrq.com`. Updates reach every site without another install; a new permission asks the admin again.
+
+[install]: https://developer.atlassian.com/console/install/44adfa3d-8d08-49dd-9848-eac717d9e93c?signature=AYABeChMZguGfCa3QqR%2BL7KxslYAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBYNjxjz%2BekxnkpX3xf2FmsQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDDNOPHyj4Ve6KCEKRAIBEIA7lFWUIcRl3KskQuA0E0LhO0zDTmyOIWFrfqkNBpSOrobNtEy0ClQdVdtWP4C5mk%2FoJ3BNyORHperRaeMAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgGL5zfBJEasHA8ZDT4dMHfbAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMjTRINQzdNGEmXg0vAgEQgDv0sGsu1oTQN2cUCxKlqu7%2FZ7Ia%2FfyapMFNYyxfK8Pe1NCeZaacOK%2BlHoxXDHuKRz%2FDcDIZB%2BkkCWPmmgAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAaKHqTerC1qBxH6Q2MnAmsUAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAxbQ%2FD6bfbzUXfMU3gCARCAO4BJP29Z9TLeKVL3Luza0CWeYHN58%2FTe5dEGToSwFMuYVRJ%2FLBsNkwjGDFwC8wBTw1%2FnOzDhJR51%2FAa%2BAgAAAAAMAAAQAAAAAAAAAAAAAAAAAMIz2UkkGlZaUXeg5run6Yn%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADLB2J0UzwRJ%2FbV97bZ6VMvc3IM3dxjjFkInqtySF9j0t4d1L9b8MJR1pQ9gaNuxnsCkND0WXJ7F6vt9YLxNRMRfd40%3D&product=jira
+
+## Deploy it yourself
+
+To build and deploy your own copy, for a server of your own or to change the app, you need Node.js 22 or later, the Forge CLI (`npm install -g @forge/cli`) and an Atlassian developer account (`forge login`).
 
 ```sh
 npm ci
