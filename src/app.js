@@ -55,10 +55,15 @@ export function createApp({ auth, agentrq, jira, store, appUrl }) {
       return { connected: true, sent: null, workspaces: await agentrq.listWorkspaces() };
     },
 
-    // connect asks Forge for the user's consent. requestCredentials throws the
-    // error Forge turns into its sign-in prompt, so it is never caught here.
+    // connect asks Forge for the user's consent. requestCredentials always
+    // throws the error Forge turns into its sign-in prompt, so it is never
+    // caught here, and it is called only while the user has no credentials:
+    // after consent Forge calls connect again, and a second throw there reads
+    // "User consent was required again after consenting".
     async connect() {
-      await auth.requestCredentials();
+      if (!(await auth.hasCredentials())) {
+        await auth.requestCredentials();
+      }
       return { connected: true };
     },
 
