@@ -11,13 +11,13 @@ On an issue, choose **••• → Send to AgentRQ**:
 
    ![The Send to AgentRQ dialog: pick a workspace, choose who gets the task, then send it](assets/send-dialog.png)
 
-3. The task's title is the issue's key and summary. Its body holds your instructions, if any, and the issue: its details, its description, a link back to Jira, and every comment made so far.
+3. The task's title is the issue's key and summary. Its body holds your instructions, if any, and the issue: a link back to Jira, every field of the issue you can see, custom fields included, its description, and every comment made so far. A field whose text spans several lines, such as a rich-text custom field, gets a section of its own after the description. A few fields that mean nothing to an agent stay out: the rank, the development summary, service-management SLAs, and bookkeeping such as votes, watchers and when you last viewed the issue. The images the issue and its comments show are copied into the task, up to 2.5 MiB per send; every other file, and an image that does not fit, is listed with a link to it in Jira.
 
 Open the action again on that issue and it links to the task. From there, sending the comments made since is **optional**: nothing reaches AgentRQ until you press a button, so to send nothing, close the dialog with its **×**.
 
 ![The dialog for an issue already sent: open the task, optionally send the comments made since, or close it with × to send nothing](assets/sent-dialog.png)
 
-- **Send new comments** posts each comment made since, oldest first, as a reply on the task, so the agent reads it. A comment is sent once: an edit to it later is not sent again.
+- **Send new comments** posts each comment made since, oldest first, as a reply on the task, with the images it shows, so the agent reads it. A comment is sent once: an edit to it later is not sent again.
 - **Send as a new task** forgets the task, so the issue can be sent again, to any workspace.
 
 If the task was deleted in AgentRQ, **Send new comments** says so and offers to send the issue again.
@@ -70,7 +70,7 @@ npm run copyright   # every tracked source file carries the notice; `-- --fix` a
 
 Pull requests also run the agentrq repository's other checks: a licence review of changed dependencies, and CodeQL.
 
-`src/` holds the app: `index.js` wires Forge to `app.js`, the dialog's calls; `agentrq.js` is the MCP client, `jira.js` reads the issue, `task.js` writes the task, `instructions.js` holds the placeholder and length limit the dialog shares with it, and `adf.js` turns Jira's rich text into markdown. `src/frontend/` is the dialog (UI Kit).
+`src/` holds the app: `index.js` wires Forge to `app.js`, the dialog's calls; `agentrq.js` is the MCP client, `jira.js` reads the issue, `task.js` writes the task, `fields.js` turns the issue's fields into text, `attachments.js` picks the files to copy, `instructions.js` holds the placeholder and length limit the dialog shares with it, and `adf.js` turns Jira's rich text into markdown. `src/frontend/` is the dialog (UI Kit).
 
 ## License
 

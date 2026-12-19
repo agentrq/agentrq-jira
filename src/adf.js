@@ -4,11 +4,42 @@
 
 // adfToMarkdown turns Jira's rich text (Atlassian Document Format) into the
 // markdown an agent reads. It keeps the text and its structure; what has no
-// markdown form (a colour, a panel's type) is dropped, and an attached file
-// becomes a note that one is there, since the agent cannot open it.
-export function adfToMarkdown(doc) {
+// markdown form (a colour, a panel's type) is dropped. An attached file is
+// what media(node) makes of it, such as a link to the issue's attachment, else
+// a note that one is there; an image from the web is shown from its URL.
+export function adfToMarkdown(doc, { media } = {}) {
   if (!doc || typeof doc !== 'object') return '';
-  return blocks(doc.content).trim();
+  return blocks(resolveMedia(doc.content, media)).trim();
+}
+
+const MEDIA = new Set(['media', 'mediaInline']);
+
+// mediaNames is the alt, normally the filename, of every attached file the
+// document shows, in the order it shows them.
+export function mediaNames(doc) {
+  const names = [];
+  const walk = (nodes) => {
+    for (const n of nodes ?? []) {
+      if (MEDIA.has(n.type) && n.attrs?.type === 'file' && n.attrs.alt) names.push(n.attrs.alt);
+      walk(n.content);
+    }
+  };
+  walk(doc?.content);
+  return names;
+}
+
+// resolveMedia turns each file in the document into the text that stands for
+// it, before the rest is rendered.
+function resolveMedia(nodes, media) {
+  return (nodes ?? []).map((n) => {
+    if (MEDIA.has(n.type)) return { type: 'text', text: media?.(n) || mediaNote(n) };
+    return Array.isArray(n.content) ? { ...n, content: resolveMedia(n.content, media) } : n;
+  });
+}
+
+function mediaNote(node) {
+  const { type, url, alt } = node.attrs ?? {};
+  return type === 'external' && url ? `![${alt ?? ''}](${url})` : '_(an attached file)_';
 }
 
 function blocks(nodes, indent = '') {
@@ -47,7 +78,7 @@ function block(node, indent) {
     }
     case 'mediaSingle':
     case 'mediaGroup':
-      return `${indent}_(an attached file)_`;
+      return (node.content ?? []).map((c) => indent + inlineNode(c)).join('\n\n');
     default:
       if (Array.isArray(node.content)) {
         return node.content.some((c) => c.type === 'text') ? indent + inline(node.content) : blocks(node.content, indent);
@@ -102,9 +133,6 @@ function inlineNode(node) {
       return `[${node.attrs?.text ?? ''}]`;
     case 'date':
       return dateText(node.attrs?.timestamp);
-    case 'media':
-    case 'mediaInline':
-      return '_(an attached file)_';
     default:
       return Array.isArray(node.content) ? inline(node.content) : '';
   }
