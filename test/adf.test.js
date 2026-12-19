@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it } from 'vitest';
-import { adfToMarkdown } from '../src/adf.js';
+import { adfToMarkdown, mediaNames } from '../src/adf.js';
 
 const doc = (...content) => ({ type: 'doc', version: 1, content });
 const p = (...content) => ({ type: 'paragraph', content });
@@ -96,13 +96,63 @@ describe('adfToMarkdown', () => {
         { type: 'nestedExpand', content: [p(t('plain'))] },
         { type: 'panel', attrs: { panelType: 'info' }, content: [p(t('note'))] },
         { type: 'mediaSingle', content: [{ type: 'media' }] },
+        { type: 'mediaGroup', content: [{ type: 'media', attrs: { type: 'file' } }, { type: 'media' }] },
         { type: 'mediaGroup', content: [] },
+        { type: 'mediaGroup' },
+        { type: 'expand' },
         { type: 'unknownBlock' },
         { type: 'taskList', content: [{ type: 'taskItem', content: [t('do it')] }] },
       ),
     );
     expect(out).toBe(
-      '**Logs**\n\ninside\n\nplain\n\nnote\n\n_(an attached file)_\n\n_(an attached file)_\n\ndo it',
+      '**Logs**\n\ninside\n\nplain\n\nnote\n\n_(an attached file)_\n\n_(an attached file)_\n\n_(an attached file)_\n\ndo it',
+    );
+  });
+
+  it('writes each file as media makes it, else a note, wherever it stands', () => {
+    const file = (alt) => ({ type: 'media', attrs: { type: 'file', id: 'm-1', alt } });
+    const media = (node) => (node.attrs?.alt === 'shot.png' ? '[shot.png](https://x/1)' : '');
+    const out = adfToMarkdown(
+      doc(
+        { type: 'mediaSingle', content: [file('shot.png'), { type: 'caption', content: [t('the login page')] }] },
+        { type: 'bulletList', content: [{ type: 'listItem', content: [{ type: 'mediaSingle', content: [file('shot.png')] }] }] },
+        {
+          type: 'table',
+          content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: [{ type: 'mediaGroup', content: [file('shot.png'), file('other.png')] }] }] }],
+        },
+        p(t('see '), { type: 'mediaInline', attrs: { type: 'file', alt: 'shot.png' } }),
+      ),
+      { media },
+    );
+    expect(out).toBe(
+      [
+        '[shot.png](https://x/1)\n\nthe login page',
+        '- [shot.png](https://x/1)',
+        '| [shot.png](https://x/1) _(an attached file)_ |\n| --- |',
+        'see [shot.png](https://x/1)',
+      ].join('\n\n'),
+    );
+  });
+
+  it('names the files a document shows, in order', () => {
+    const file = (alt) => ({ type: 'media', attrs: { type: 'file', alt } });
+    expect(
+      mediaNames(
+        doc(
+          { type: 'mediaSingle', content: [file('b.png')] },
+          p(t('x'), { type: 'mediaInline', attrs: { type: 'file', alt: 'a.png' } }),
+          { type: 'mediaGroup', content: [file(''), { type: 'media', attrs: { type: 'external', alt: 'web.png' } }, { type: 'media' }] },
+        ),
+      ),
+    ).toEqual(['b.png', 'a.png']);
+    expect(mediaNames(null)).toEqual([]);
+  });
+
+  it('shows an image from the web from its URL', () => {
+    const ext = (attrs) => ({ type: 'mediaSingle', content: [{ type: 'media', attrs: { type: 'external', ...attrs } }] });
+    const media = () => '';
+    expect(adfToMarkdown(doc(ext({ url: 'https://i/a.png', alt: 'a' }), ext({ url: 'https://i/b.png' }), ext({})), { media })).toBe(
+      '![a](https://i/a.png)\n\n![](https://i/b.png)\n\n_(an attached file)_',
     );
   });
 

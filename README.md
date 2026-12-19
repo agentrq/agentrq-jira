@@ -11,13 +11,13 @@ On an issue, choose **••• → Send to AgentRQ**:
 
    ![The Send to AgentRQ dialog: pick a workspace, choose who gets the task, then send it](assets/send-dialog.png)
 
-3. The task's title is the issue's key and summary. Its body holds the issue's details, its description, a link back to Jira, and every comment made so far.
+3. The task's title is the issue's key and summary. Its body holds the issue's details, its description, a link back to Jira, and every comment made so far. The images the issue and its comments show are copied into the task, up to 2.5 MiB per send; every other file, and an image that does not fit, is listed with a link to it in Jira.
 
 Open the action again on that issue and it links to the task. From there, sending the comments made since is **optional**: nothing reaches AgentRQ until you press a button, so to send nothing, close the dialog with its **×**.
 
 ![The dialog for an issue already sent: open the task, optionally send the comments made since, or close it with × to send nothing](assets/sent-dialog.png)
 
-- **Send new comments** posts each comment made since, oldest first, as a reply on the task, so the agent reads it. A comment is sent once: an edit to it later is not sent again.
+- **Send new comments** posts each comment made since, oldest first, as a reply on the task, with the images it shows, so the agent reads it. A comment is sent once: an edit to it later is not sent again.
 - **Send as a new task** forgets the task, so the issue can be sent again, to any workspace.
 
 If the task was deleted in AgentRQ, **Send new comments** says so and offers to send the issue again.

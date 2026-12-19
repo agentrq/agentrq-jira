@@ -66,6 +66,34 @@ describe('task', () => {
     );
   });
 
+  it("links the issue's files where they stand and lists them after the description", () => {
+    const file = (alt) => ({ type: 'mediaSingle', content: [{ type: 'media', attrs: { type: 'file', alt } }] });
+    const withFile = (text, alt) => ({ type: 'doc', content: [...adf(text).content, file(alt)] });
+    const url = (id) => `https://x.atlassian.net/rest/api/3/attachment/content/${id}`;
+    const issue = {
+      key: 'ABC-1',
+      fields: {
+        summary: 'Login fails',
+        description: withFile('Steps', 'shot.png'),
+        attachment: [
+          { id: '11', filename: 'trace.log', size: 1258291, content: url(11) },
+          { id: '10', filename: 'shot.png', size: 215040, content: url(10) },
+        ],
+      },
+    };
+    const c = { ...comment(1, 'Ada', 'see'), body: withFile('see', 'trace.log') };
+    const shot = issue.fields.attachment[1];
+    expect(taskBody(issue, [c], 'https://x.atlassian.net', { picked: [shot], copied: [shot] })).toBe(
+      [
+        'Jira issue [ABC-1](https://x.atlassian.net/browse/ABC-1): Login fails',
+        '## Description\n\nSteps\n\n_(shot.png, attached to this task)_',
+        `## Attachments\n\nOpen the files in Jira with your Jira access.\n\n- shot.png (210 KB), attached to this task\n- [trace.log](${url(11)}) (1.2 MB), in Jira`,
+        `## Comments\n\n**Ada** (2026-12-01 10:15):\n\nsee\n\n[trace.log](${url(11)})`,
+      ].join('\n\n'),
+    );
+    expect(taskBody(issue, [], 'https://x.atlassian.net')).toContain(`Steps\n\n[shot.png](${url(10)})`);
+  });
+
   it('writes a new comment as a reply', () => {
     expect(commentReply('ABC-1', comment(3, 'Ada', 'more'))).toBe(
       'New comment on Jira issue ABC-1 from **Ada** (2026-12-01 10:15):\n\nmore',

@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { describe, expect, it, vi } from 'vitest';
-import { AgentRQError, MCP_PATH, createClient, parseRPC } from '../src/agentrq.js';
+import { AgentRQError, MCP_PATH, createClient, filesRefused, parseRPC } from '../src/agentrq.js';
 
 // sse is a tools/call answer as AgentRQ's stateless MCP server sends it,
 // recorded from a real server.
@@ -84,6 +84,26 @@ describe('createClient', () => {
       action: 'reply',
       payload: { workspaceId: 'w1', taskId: 't1', text: 'hi' },
     });
+  });
+
+  it('sends files with a task or a reply only when there are some', async () => {
+    const files = [{ filename: 'a.png', mimeType: 'image/png', data: 'cG5nIQ==' }];
+    const fetchFn = vi.fn(async () => respond(sse(1, textResult({ task: { id: 't1' }, messageId: 'm1' }))));
+    const client = createClient(fetchFn);
+    await client.createTask({ workspaceId: 'w1', title: 't', body: 'b', assignee: 'agent', attachments: files });
+    await client.replyToTask({ workspaceId: 'w1', taskId: 't1', text: 'hi', attachments: files });
+    await client.replyToTask({ workspaceId: 'w1', taskId: 't1', text: 'hi', attachments: [] });
+    const payloads = fetchFn.mock.calls.map((c) => JSON.parse(c[1].body).params.arguments.payload);
+    expect(payloads[0].attachments).toEqual(files);
+    expect(payloads[1].attachments).toEqual(files);
+    expect(payloads[2]).not.toHaveProperty('attachments');
+  });
+
+  it("knows an older server's refusal of the files", () => {
+    const old = new AgentRQError('create: bad payload: unknown field "attachments"; create takes {workspaceId, title}');
+    expect(filesRefused(old)).toBe(true);
+    expect(filesRefused(new AgentRQError('create: title is required; create takes {attachments?}'))).toBe(false);
+    expect(filesRefused(new Error('unknown field "attachments"'))).toBe(false);
   });
 
   it('reports an HTTP failure with its status', async () => {
