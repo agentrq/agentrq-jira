@@ -60,6 +60,41 @@ describe('task', () => {
     );
   });
 
+  it('lists the other fields after the six, and a rich-text one after the description', () => {
+    const issue = {
+      key: 'ABC-3',
+      fields: {
+        summary: 'Slow search',
+        description: adf('Steps'),
+        status: { name: 'To Do' },
+        duedate: '2026-12-24',
+        customfield_10042: {
+          type: 'doc',
+          version: 1,
+          content: [
+            {
+              type: 'bulletList',
+              content: [
+                { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Under 2 s' }] }] },
+                { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'No errors' }] }] },
+              ],
+            },
+          ],
+        },
+        customfield_10050: { id: '1', value: 'Search' },
+      },
+      names: { customfield_10042: 'Acceptance Criteria', customfield_10050: 'Area', duedate: 'Due date' },
+    };
+    expect(taskBody(issue, [], 'https://x.atlassian.net')).toBe(
+      [
+        'Jira issue [ABC-3](https://x.atlassian.net/browse/ABC-3): Slow search',
+        '- Status: To Do\n- Due date: 2026-12-24\n- Area: Search',
+        '## Description\n\nSteps',
+        '## Acceptance Criteria\n\n- Under 2 s\n- No errors',
+      ].join('\n\n'),
+    );
+  });
+
   it('writes a bare issue with no comments', () => {
     expect(taskBody({ key: 'ABC-2' }, [], 'https://x.atlassian.net')).toBe(
       'Jira issue [ABC-2](https://x.atlassian.net/browse/ABC-2):\n\n## Description\n\n_(no description)_',
