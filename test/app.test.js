@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentRQError } from '../src/agentrq.js';
-import { createApp, sentKey, taskURL } from '../src/app.js';
+import { createApp, instructionsKey, sentKey, taskURL } from '../src/app.js';
 
 const APP_URL = 'https://app.agentrq.com/';
 const context = {
@@ -51,6 +51,10 @@ describe('helpers', () => {
     expect(sentKey('u1', '10001')).toBe('sent:u1:10001');
   });
 
+  it('keys instructions by user', () => {
+    expect(instructionsKey('u1')).toBe('instructions:u1');
+  });
+
   it('links to a task in the web app', () => {
     expect(taskURL('https://app.agentrq.com//', 'w1', 't1')).toBe('https://app.agentrq.com/workspaces/w1/tasks/t1');
   });
@@ -68,7 +72,14 @@ describe('state', () => {
       connected: true,
       sent: null,
       workspaces: [{ id: 'w1', name: 'backend' }],
+      instructions: {},
     });
+  });
+
+  it('gives the instructions the user last sent to each workspace', async () => {
+    store.data.set('instructions:u1', { w1: 'Fix it.' });
+    store.data.set('instructions:u2', { w1: 'Someone else’s.' });
+    await expect(app.state({ context })).resolves.toMatchObject({ instructions: { w1: 'Fix it.' } });
   });
 
   it('shows the task an issue was sent as', async () => {
@@ -121,6 +132,68 @@ describe('send', () => {
     });
     expect(agentrq.createTask.mock.calls[0][0].body).toContain('(https://y.atlassian.net/browse/ABC-1)');
     expect(out.lastCommentId).toBe(0);
+  });
+
+  describe('with instructions', () => {
+    const send = (instructions) => app.send({ payload: { workspaceId: 'w1', assignee: 'agent', instructions }, context });
+    const body = () => agentrq.createTask.mock.calls.at(-1)[0].body;
+
+    it('wraps the issue in them and keeps them, leaving other workspaces’ alone', async () => {
+      store.data.set('instructions:u1', { w2: 'Docs only.' });
+      await send('  Work on this {{EVENT_PAYLOAD}} now.\n');
+      expect(body()).toMatch(/^Work on this Jira issue \[ABC-1\]/);
+      expect(body()).toMatch(/second now\.$/);
+      expect(store.data.get('instructions:u1')).toEqual({ w1: 'Work on this {{EVENT_PAYLOAD}} now.', w2: 'Docs only.' });
+    });
+
+    it('writes nothing when they are unchanged', async () => {
+      store.data.set('instructions:u1', { w1: 'Fix it.' });
+      await send('Fix it.');
+      expect(body()).toMatch(/^Fix it\.\n\n---\n\nJira issue/);
+      expect(store.set).toHaveBeenCalledTimes(1);
+      expect(store.set).toHaveBeenCalledWith('sent:u1:10001', expect.anything());
+      expect(store.delete).not.toHaveBeenCalled();
+    });
+
+    it('writes nothing when there were none and none are sent', async () => {
+      await send(undefined);
+      expect(body()).toMatch(/^Jira issue/);
+      expect(store.data.has('instructions:u1')).toBe(false);
+      expect(store.set).toHaveBeenCalledTimes(1);
+    });
+
+    it('forgets a workspace’s when sent empty', async () => {
+      store.data.set('instructions:u1', { w1: 'Fix it.', w2: 'Docs only.' });
+      await send('   ');
+      expect(body()).toMatch(/^Jira issue/);
+      expect(store.data.get('instructions:u1')).toEqual({ w2: 'Docs only.' });
+    });
+
+    it('drops the record when the last are forgotten', async () => {
+      store.data.set('instructions:u1', { w1: 'Fix it.' });
+      await send(null);
+      expect(store.data.has('instructions:u1')).toBe(false);
+    });
+
+    it('refuses more than 10,000 characters before anything else', async () => {
+      await expect(send('x'.repeat(10001))).rejects.toThrow('Shorten the instructions to 10,000 characters or fewer.');
+      expect(agentrq.listWorkspaces).not.toHaveBeenCalled();
+      expect(jira.getIssue).not.toHaveBeenCalled();
+      expect(agentrq.createTask).not.toHaveBeenCalled();
+      expect(store.set).not.toHaveBeenCalled();
+    });
+
+    it('takes 10,000 characters, counted once trimmed', async () => {
+      await send(` ${'x'.repeat(10000)} `);
+      expect(store.data.get('instructions:u1').w1).toHaveLength(10000);
+    });
+
+    it('keeps none for a workspace that is not the account’s', async () => {
+      await expect(app.send({ payload: { workspaceId: 'w9', assignee: 'agent', instructions: 'Fix it.' }, context })).rejects.toThrow(
+        'That workspace is not in your AgentRQ account.',
+      );
+      expect(store.data.has('instructions:u1')).toBe(false);
+    });
   });
 
   it('needs a workspace and an assignee', async () => {
@@ -185,7 +258,13 @@ describe('sendNewComments', () => {
 describe('forget', () => {
   it('drops the record and lists workspaces for a new send', async () => {
     store.data.set('sent:u1:10001', { taskId: 't1' });
-    await expect(app.forget({ context })).resolves.toEqual({ workspaces: [{ id: 'w1', name: 'backend' }] });
+    await expect(app.forget({ context })).resolves.toEqual({ workspaces: [{ id: 'w1', name: 'backend' }], instructions: {} });
     expect(store.data.has('sent:u1:10001')).toBe(false);
+  });
+
+  it('gives the instructions kept for each workspace', async () => {
+    store.data.set('instructions:u1', { w1: 'Fix it.' });
+    await expect(app.forget({ context })).resolves.toMatchObject({ instructions: { w1: 'Fix it.' } });
+    expect(store.data.get('instructions:u1')).toEqual({ w1: 'Fix it.' });
   });
 });

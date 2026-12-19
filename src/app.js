@@ -2,6 +2,7 @@
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { MAX_INSTRUCTIONS } from './instructions.js';
 import { commentID, commentReply, taskBody, taskTitle } from './task.js';
 
 export const ASSIGNEES = ['agent', 'human'];
@@ -11,6 +12,13 @@ export const ASSIGNEES = ['agent', 'human'];
 // other's task.
 export function sentKey(accountId, issueId) {
   return `sent:${accountId}:${issueId}`;
+}
+
+// instructionsKey names this user's instructions, one record of
+// { [workspaceId]: text } for all their workspaces, so the dialog reads them
+// in one call.
+export function instructionsKey(accountId) {
+  return `instructions:${accountId}`;
 }
 
 export function taskURL(appUrl, workspaceId, taskId) {
@@ -42,6 +50,29 @@ export function createApp({ auth, agentrq, jira, store, appUrl }) {
     return record ? { ...record, url: taskURL(appUrl, record.workspaceId, record.taskId) } : null;
   }
 
+  async function instructionsOf(context) {
+    return (await store.get(instructionsKey(context.accountId))) ?? {};
+  }
+
+  // form is what the dialog needs to send the issue: the workspaces, and the
+  // instructions last sent to each.
+  async function form(context) {
+    const [workspaces, instructions] = await Promise.all([agentrq.listWorkspaces(), instructionsOf(context)]);
+    return { workspaces, instructions };
+  }
+
+  // keepInstructions saves the instructions sent to a workspace, for the next
+  // send there. Empty ones are forgotten, and unchanged ones are not written.
+  async function keepInstructions(context, workspaceId, text) {
+    const all = await instructionsOf(context);
+    if ((all[workspaceId] ?? '') === text) return;
+    if (text) all[workspaceId] = text;
+    else delete all[workspaceId];
+    const key = instructionsKey(context.accountId);
+    if (Object.keys(all).length > 0) await store.set(key, all);
+    else await store.delete(key);
+  }
+
   return {
     // state is what the dialog opens with.
     async state({ context }) {
@@ -52,7 +83,7 @@ export function createApp({ auth, agentrq, jira, store, appUrl }) {
       if (sent) {
         return { connected: true, sent };
       }
-      return { connected: true, sent: null, workspaces: await agentrq.listWorkspaces() };
+      return { connected: true, sent: null, ...(await form(context)) };
     },
 
     // connect asks Forge for the user's consent. requestCredentials throws the
@@ -63,9 +94,13 @@ export function createApp({ auth, agentrq, jira, store, appUrl }) {
     },
 
     async send({ payload, context }) {
-      const { workspaceId, assignee } = payload ?? {};
+      const { workspaceId, assignee, instructions: given } = payload ?? {};
       if (!workspaceId) throw new Error('Pick a workspace.');
       if (!ASSIGNEES.includes(assignee)) throw new Error('Pick who the task is for.');
+      const instructions = String(given ?? '').trim();
+      if (instructions.length > MAX_INSTRUCTIONS) {
+        throw new Error(`Shorten the instructions to ${MAX_INSTRUCTIONS.toLocaleString('en-US')} characters or fewer.`);
+      }
       const ref = issueOf(context);
       const workspaces = await agentrq.listWorkspaces();
       const workspace = workspaces.find((w) => w.id === workspaceId);
@@ -76,7 +111,7 @@ export function createApp({ auth, agentrq, jira, store, appUrl }) {
       const task = await agentrq.createTask({
         workspaceId,
         title: taskTitle(issue),
-        body: taskBody(issue, comments, siteURL(context, issue)),
+        body: taskBody(issue, comments, siteURL(context, issue), instructions),
         assignee,
       });
       const record = {
@@ -87,6 +122,7 @@ export function createApp({ auth, agentrq, jira, store, appUrl }) {
         sentAt: new Date().toISOString(),
       };
       await store.set(sentKey(context.accountId, ref.id), record);
+      await keepInstructions(context, workspaceId, instructions);
       return { ...record, url: taskURL(appUrl, workspaceId, task.id) };
     },
 
@@ -130,7 +166,7 @@ export function createApp({ auth, agentrq, jira, store, appUrl }) {
     async forget({ context }) {
       const ref = issueOf(context);
       await store.delete(sentKey(context.accountId, ref.id));
-      return { workspaces: await agentrq.listWorkspaces() };
+      return form(context);
     },
   };
 }

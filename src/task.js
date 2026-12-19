@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { adfToMarkdown } from './adf.js';
+import { PAYLOAD } from './instructions.js';
 
 // A task's title is at most 255 characters, the size of its column.
 const MAX_TITLE = 255;
@@ -28,9 +29,22 @@ export function commentText(comment) {
   return `**${who}**${when ? ` (${when})` : ''}:\n\n${text}`;
 }
 
-// taskBody is the task's instructions: the issue's details, its description
-// and every comment made so far.
-export function taskBody(issue, comments, siteUrl) {
+// taskBody is the task's text: the issue, inside the user's instructions when
+// there are any. PAYLOAD in them is replaced by the issue; without it, the
+// instructions come first and the issue follows.
+export function taskBody(issue, comments, siteUrl, instructions = '') {
+  const body = issueBody(issue, comments, siteUrl);
+  const text = instructions.trim();
+  if (!text) return body;
+  // split and join, not replace: replace would read `$&` and the like in the
+  // issue's text as patterns.
+  if (text.includes(PAYLOAD)) return text.split(PAYLOAD).join(body);
+  return `${text}\n\n---\n\n${body}`;
+}
+
+// issueBody is the issue: its details, its description and every comment made
+// so far.
+function issueBody(issue, comments, siteUrl) {
   const f = issue.fields ?? {};
   const url = issueURL(siteUrl, issue.key);
   const facts = [

@@ -7,11 +7,11 @@ On an issue, choose **••• → Send to AgentRQ**:
 ![An issue in Jira: open the ••• menu, then choose Send to AgentRQ](assets/send-to-agentrq.png)
 
 1. The first time, choose **Connect AgentRQ** and allow the app on AgentRQ's consent page. Each Jira user connects their own AgentRQ account.
-2. Pick a workspace, and whether the task is for the agent or for you, then choose **Send to AgentRQ**.
+2. Pick a workspace, and whether the task is for the agent or for you, then choose **Send to AgentRQ**. Optionally, write **Instructions** that say what to do with the issue, as an AgentRQ trigger's do: `{{EVENT_PAYLOAD}}` in them is replaced by the issue, and without it the issue follows them. They are kept for your next send to that workspace, so they are written once; send them empty to forget them. They can be up to 10,000 characters.
 
    ![The Send to AgentRQ dialog: pick a workspace, choose who gets the task, then send it](assets/send-dialog.png)
 
-3. The task's title is the issue's key and summary. Its body holds the issue's details, its description, a link back to Jira, and every comment made so far.
+3. The task's title is the issue's key and summary. Its body holds your instructions, if any, and the issue: its details, its description, a link back to Jira, and every comment made so far.
 
 Open the action again on that issue and it links to the task. From there, sending the comments made since is **optional**: nothing reaches AgentRQ until you press a button, so to send nothing, close the dialog with its **×**.
 
@@ -70,7 +70,7 @@ npm run copyright   # every tracked source file carries the notice; `-- --fix` a
 
 Pull requests also run the agentrq repository's other checks: a licence review of changed dependencies, and CodeQL.
 
-`src/` holds the app: `index.js` wires Forge to `app.js`, the dialog's calls; `agentrq.js` is the MCP client, `jira.js` reads the issue, `task.js` writes the task, and `adf.js` turns Jira's rich text into markdown. `src/frontend/` is the dialog (UI Kit).
+`src/` holds the app: `index.js` wires Forge to `app.js`, the dialog's calls; `agentrq.js` is the MCP client, `jira.js` reads the issue, `task.js` writes the task, `instructions.js` holds the placeholder and length limit the dialog shares with it, and `adf.js` turns Jira's rich text into markdown. `src/frontend/` is the dialog (UI Kit).
 
 ## License
 

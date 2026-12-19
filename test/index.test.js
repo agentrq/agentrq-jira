@@ -66,6 +66,7 @@ describe('handler', () => {
       connected: true,
       sent: null,
       workspaces: [{ id: 'w1', name: 'a' }],
+      instructions: {},
     });
     expect(withProvider).toHaveBeenCalledWith('agentrq', 'agentrq-server');
     expect(provider.fetch.mock.calls[0][0]).toBe('/mcp');

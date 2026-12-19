@@ -15,8 +15,10 @@ import {
   Spinner,
   Stack,
   Text,
+  TextArea,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
+import { MAX_INSTRUCTIONS, PAYLOAD } from '../instructions.js';
 
 export const ASSIGNEE_OPTIONS = [
   { name: 'assignee', value: 'agent', label: 'The agent, to start on it' },
@@ -33,6 +35,7 @@ export default function App() {
   const [state, setState] = useState(null);
   const [workspace, setWorkspace] = useState(null);
   const [assignee, setAssignee] = useState('agent');
+  const [instructions, setInstructions] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -64,9 +67,15 @@ export default function App() {
       setState(await invoke('state'));
     });
 
+  // pick fills the instructions with those last sent to the workspace.
+  function pick(option) {
+    setWorkspace(option);
+    setInstructions(state.instructions?.[option.value] ?? '');
+  }
+
   const send = () =>
     run(async () => {
-      const sent = await invoke('send', { workspaceId: workspace.value, assignee });
+      const sent = await invoke('send', { workspaceId: workspace.value, assignee, instructions });
       setState({ connected: true, sent });
     });
 
@@ -86,7 +95,7 @@ export default function App() {
     run(async () => {
       const out = await invoke('forget');
       setWorkspace(null);
-      setState({ connected: true, sent: null, workspaces: out.workspaces });
+      setState({ connected: true, sent: null, ...out });
     });
 
   const alerts = (
@@ -151,9 +160,22 @@ export default function App() {
     <Stack space="space.200">
       {alerts}
       <Label labelFor="workspace">Workspace</Label>
-      <Select inputId="workspace" options={options} value={workspace} onChange={setWorkspace} placeholder="Pick a workspace" />
+      <Select inputId="workspace" options={options} value={workspace} onChange={pick} placeholder="Pick a workspace" />
       <Label labelFor="assignee">Assign the task to</Label>
       <RadioGroup name="assignee" options={ASSIGNEE_OPTIONS} value={assignee} onChange={(e) => setAssignee(e.target.value)} />
+      {workspace && (
+        <>
+          <Label labelFor="instructions">Instructions (optional)</Label>
+          <TextArea
+            id="instructions"
+            value={instructions}
+            maxLength={MAX_INSTRUCTIONS}
+            onChange={(e) => setInstructions(e.target.value)}
+            placeholder="What the agent should do with the issue"
+          />
+          <Text>{`They are kept for your next send to this workspace. The issue goes where they say ${PAYLOAD}, or after them.`}</Text>
+        </>
+      )}
       <Text>The task gets the issue's details, its description and its comments.</Text>
       <LoadingButton appearance="primary" isLoading={busy} isDisabled={!workspace} onClick={send}>
         Send to AgentRQ
