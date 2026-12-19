@@ -5,6 +5,7 @@
 import { adfToMarkdown } from './adf.js';
 import { attachmentList, mediaLinks } from './attachments.js';
 import { issueFields } from './fields.js';
+import { PAYLOAD } from './instructions.js';
 
 // A task's title is at most 255 characters, the size of its column.
 const MAX_TITLE = 255;
@@ -31,11 +32,23 @@ export function commentText(comment, media) {
   return `**${who}**${when ? ` (${when})` : ''}:\n\n${text}`;
 }
 
-// taskBody is the task's instructions: the issue's details, its description,
-// its other fields, its attached files and every comment made so far. files
-// are the images picked to copy into the task and those copied; see
-// attachmentList.
-export function taskBody(issue, comments, siteUrl, files = {}) {
+// taskBody is the task's text: the issue, inside the user's instructions when
+// there are any. PAYLOAD in them is replaced by the issue; without it, the
+// instructions come first and the issue follows. files are the images picked
+// to copy into the task and those copied; see attachmentList.
+export function taskBody(issue, comments, siteUrl, { instructions = '', ...files } = {}) {
+  const body = issueBody(issue, comments, siteUrl, files);
+  const text = instructions.trim();
+  if (!text) return body;
+  // split and join, not replace: replace would read `$&` and the like in the
+  // issue's text as patterns.
+  if (text.includes(PAYLOAD)) return text.split(PAYLOAD).join(body);
+  return `${text}\n\n---\n\n${body}`;
+}
+
+// issueBody is the issue: its details, its description, its other fields, its
+// attached files and every comment made so far.
+function issueBody(issue, comments, siteUrl, files) {
   const f = issue.fields ?? {};
   const media = mediaLinks(f.attachment, files.copied);
   const url = issueURL(siteUrl, issue.key);

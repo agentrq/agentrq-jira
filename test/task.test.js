@@ -129,6 +129,34 @@ describe('task', () => {
     expect(taskBody(issue, [], 'https://x.atlassian.net')).toContain(`Steps\n\n[shot.png](${url(10)})`);
   });
 
+  describe('with instructions', () => {
+    const issue = { key: 'ABC-2' };
+    const bare = taskBody(issue, [], 'https://x.atlassian.net');
+
+    it('leaves the body as it is when they are blank', () => {
+      expect(taskBody(issue, [], 'https://x.atlassian.net', { instructions: '' })).toBe(bare);
+      expect(taskBody(issue, [], 'https://x.atlassian.net', { instructions: '  \n ' })).toBe(bare);
+    });
+
+    it('puts them first, then the issue, when they have no placeholder', () => {
+      expect(taskBody(issue, [], 'https://x.atlassian.net', { instructions: '  Fix it.\n' })).toBe(`Fix it.\n\n---\n\n${bare}`);
+    });
+
+    it('puts the issue where the placeholder is, each time it appears', () => {
+      expect(taskBody(issue, [], 'https://x.atlassian.net', { instructions: 'Work on this {{EVENT_PAYLOAD}}\n\nThen push.' })).toBe(
+        `Work on this ${bare}\n\nThen push.`,
+      );
+      expect(taskBody(issue, [], 'https://x.atlassian.net', { instructions: '{{EVENT_PAYLOAD}}|{{EVENT_PAYLOAD}}' })).toBe(`${bare}|${bare}`);
+    });
+
+    it('keeps $ patterns in the issue as they are', () => {
+      const tricky = { key: 'ABC-3', fields: { summary: 'Costs $& and $1', description: adf("$` $' $$") } };
+      const body = taskBody(tricky, [], 'https://x.atlassian.net');
+      expect(body).toContain("$` $' $$");
+      expect(taskBody(tricky, [], 'https://x.atlassian.net', { instructions: 'Before {{EVENT_PAYLOAD}} after' })).toBe(`Before ${body} after`);
+    });
+  });
+
   it('writes a new comment as a reply', () => {
     expect(commentReply('ABC-1', comment(3, 'Ada', 'more'))).toBe(
       'New comment on Jira issue ABC-1 from **Ada** (2026-12-01 10:15):\n\nmore',

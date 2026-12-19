@@ -46,6 +46,9 @@ vi.mock('@forge/react', () => ({
       ))}
     </select>
   ),
+  TextArea: ({ id, value, onChange, maxLength, placeholder }) => (
+    <textarea id={id} value={value} onChange={onChange} maxLength={maxLength} placeholder={placeholder} />
+  ),
   RadioGroup: ({ options, value, onChange }) => (
     <div role="radiogroup">
       {options.map((o) => (
@@ -64,7 +67,12 @@ vi.mock('@forge/bridge', () => ({ invoke: (...args) => invoke(...args) }));
 const { default: App } = await import('../src/frontend/App.jsx');
 
 const sent = { workspaceId: 'w1', workspaceName: 'backend', taskId: 't1', url: 'https://app.agentrq.com/workspaces/w1/tasks/t1' };
-const form = { connected: true, sent: null, workspaces: [{ id: 'w1', name: 'backend' }, { id: 'w2', name: 'docs' }] };
+const form = {
+  connected: true,
+  sent: null,
+  workspaces: [{ id: 'w1', name: 'backend' }, { id: 'w2', name: 'docs' }],
+  instructions: { w2: 'Write the docs for {{EVENT_PAYLOAD}}' },
+};
 
 // answers makes invoke answer each call by name, in order.
 function answers(map) {
@@ -105,7 +113,11 @@ describe('App', () => {
     fireEvent.click(screen.getByText('Send to AgentRQ'));
 
     await screen.findByText('the task in backend');
-    expect(invoke).toHaveBeenCalledWith('send', { workspaceId: 'w2', assignee: 'human' });
+    expect(invoke).toHaveBeenCalledWith('send', {
+      workspaceId: 'w2',
+      assignee: 'human',
+      instructions: 'Write the docs for {{EVENT_PAYLOAD}}',
+    });
     expect(screen.getByText('the task in backend').getAttribute('href')).toBe(sent.url);
   });
 
@@ -115,7 +127,43 @@ describe('App', () => {
     fireEvent.change(await screen.findByLabelText('Workspace'), { target: { value: 'w1' } });
     fireEvent.click(screen.getByText('Send to AgentRQ'));
     await screen.findByText('Send new comments');
-    expect(invoke).toHaveBeenCalledWith('send', { workspaceId: 'w1', assignee: 'agent' });
+    expect(invoke).toHaveBeenCalledWith('send', { workspaceId: 'w1', assignee: 'agent', instructions: '' });
+  });
+
+  it('shows the instructions once a workspace is picked, filled with those kept for it', async () => {
+    answers({ state: form });
+    render(<App />);
+    await screen.findByLabelText('Workspace');
+    expect(screen.queryByLabelText('Instructions (optional)')).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('Workspace'), { target: { value: 'w2' } });
+    const box = screen.getByLabelText('Instructions (optional)');
+    expect(box.value).toBe('Write the docs for {{EVENT_PAYLOAD}}');
+    expect(box.maxLength).toBe(10000);
+    expect(screen.getByText(/The issue goes where they say \{\{EVENT_PAYLOAD\}\}, or after them\./)).toBeTruthy();
+
+    fireEvent.change(box, { target: { value: 'Draft' } });
+    fireEvent.change(screen.getByLabelText('Workspace'), { target: { value: 'w1' } });
+    expect(screen.getByLabelText('Instructions (optional)').value).toBe('');
+    fireEvent.change(screen.getByLabelText('Workspace'), { target: { value: 'w2' } });
+    expect(screen.getByLabelText('Instructions (optional)').value).toBe('Write the docs for {{EVENT_PAYLOAD}}');
+  });
+
+  it('sends the instructions as typed', async () => {
+    answers({ state: form, send: sent });
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText('Workspace'), { target: { value: 'w1' } });
+    fireEvent.change(screen.getByLabelText('Instructions (optional)'), { target: { value: 'Fix it.' } });
+    fireEvent.click(screen.getByText('Send to AgentRQ'));
+    await screen.findByText('Send new comments');
+    expect(invoke).toHaveBeenCalledWith('send', { workspaceId: 'w1', assignee: 'agent', instructions: 'Fix it.' });
+  });
+
+  it('leaves the instructions empty when none are kept', async () => {
+    answers({ state: { connected: true, sent: null, workspaces: form.workspaces } });
+    render(<App />);
+    fireEvent.change(await screen.findByLabelText('Workspace'), { target: { value: 'w2' } });
+    expect(screen.getByLabelText('Instructions (optional)').value).toBe('');
   });
 
   it('lists no workspaces when there are none', async () => {
@@ -151,11 +199,13 @@ describe('App', () => {
   });
 
   it('sends the issue again as a new task', async () => {
-    answers({ state: { connected: true, sent }, forget: { workspaces: form.workspaces } });
+    answers({ state: { connected: true, sent }, forget: { workspaces: form.workspaces, instructions: form.instructions } });
     render(<App />);
     fireEvent.click(await screen.findByText('Send as a new task'));
     expect((await screen.findByLabelText('Workspace')).value).toBe('');
     expect(invoke).toHaveBeenCalledWith('forget');
+    fireEvent.change(screen.getByLabelText('Workspace'), { target: { value: 'w2' } });
+    expect(screen.getByLabelText('Instructions (optional)').value).toBe('Write the docs for {{EVENT_PAYLOAD}}');
   });
 
   it('shows an error, and loads again on Try again', async () => {

@@ -7,11 +7,11 @@ On an issue, choose **••• → Send to AgentRQ**:
 ![An issue in Jira: open the ••• menu, then choose Send to AgentRQ](assets/send-to-agentrq.png)
 
 1. The first time, choose **Connect AgentRQ** and allow the app on AgentRQ's consent page. Each Jira user connects their own AgentRQ account.
-2. Pick a workspace, and whether the task is for the agent or for you, then choose **Send to AgentRQ**.
+2. Pick a workspace, and whether the task is for the agent or for you, then choose **Send to AgentRQ**. Optionally, write **Instructions** that say what to do with the issue, as an AgentRQ trigger's do: `{{EVENT_PAYLOAD}}` in them is replaced by the issue, and without it the issue follows them. They are kept for your next send to that workspace, so they are written once; send them empty to forget them. They can be up to 10,000 characters.
 
    ![The Send to AgentRQ dialog: pick a workspace, choose who gets the task, then send it](assets/send-dialog.png)
 
-3. The task's title is the issue's key and summary. Its body holds a link back to Jira, every field of the issue you can see, custom fields included, its description, and every comment made so far. A field whose text spans several lines, such as a rich-text custom field, gets a section of its own after the description. A few fields that mean nothing to an agent stay out: the rank, the development summary, service-management SLAs, and bookkeeping such as votes, watchers and when you last viewed the issue. The images the issue and its comments show are copied into the task, up to 2.5 MiB per send; every other file, and an image that does not fit, is listed with a link to it in Jira.
+3. The task's title is the issue's key and summary. Its body holds your instructions, if any, and the issue: a link back to Jira, every field of the issue you can see, custom fields included, its description, and every comment made so far. A field whose text spans several lines, such as a rich-text custom field, gets a section of its own after the description. A few fields that mean nothing to an agent stay out: the rank, the development summary, service-management SLAs, and bookkeeping such as votes, watchers and when you last viewed the issue. The images the issue and its comments show are copied into the task, up to 2.5 MiB per send; every other file, and an image that does not fit, is listed with a link to it in Jira.
 
 Open the action again on that issue and it links to the task. From there, sending the comments made since is **optional**: nothing reaches AgentRQ until you press a button, so to send nothing, close the dialog with its **×**.
 
@@ -70,7 +70,7 @@ npm run copyright   # every tracked source file carries the notice; `-- --fix` a
 
 Pull requests also run the agentrq repository's other checks: a licence review of changed dependencies, and CodeQL.
 
-`src/` holds the app: `index.js` wires Forge to `app.js`, the dialog's calls; `agentrq.js` is the MCP client, `jira.js` reads the issue, `task.js` writes the task, `fields.js` turns the issue's fields into text, and `adf.js` turns Jira's rich text into markdown. `src/frontend/` is the dialog (UI Kit).
+`src/` holds the app: `index.js` wires Forge to `app.js`, the dialog's calls; `agentrq.js` is the MCP client, `jira.js` reads the issue, `task.js` writes the task, `fields.js` turns the issue's fields into text, `attachments.js` picks the files to copy, `instructions.js` holds the placeholder and length limit the dialog shares with it, and `adf.js` turns Jira's rich text into markdown. `src/frontend/` is the dialog (UI Kit).
 
 ## License
 
