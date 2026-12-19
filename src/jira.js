@@ -4,7 +4,9 @@
 
 import { route } from '@forge/api';
 
-const ISSUE_FIELDS = 'summary,description,issuetype,status,priority,reporter,assignee,labels';
+// Every field but the heavy ones read elsewhere or never shown. expand adds
+// each field's display name and type, a custom field's included.
+const ISSUE_FIELDS = '*all,-comment,-worklog,-attachment,-watches,-votes';
 const PAGE = 100;
 
 // createJira reads an issue and its comments as the user who opened it, so a
@@ -21,7 +23,7 @@ export function createJira(requestJira) {
 
   return {
     getIssue(issueKey) {
-      return get(route`/rest/api/3/issue/${issueKey}?fields=${ISSUE_FIELDS}`);
+      return get(route`/rest/api/3/issue/${issueKey}?fields=${ISSUE_FIELDS}&expand=names,schema`);
     },
     // getComments returns every comment, oldest first.
     async getComments(issueKey) {
