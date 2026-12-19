@@ -90,10 +90,18 @@ describe('state', () => {
 
 describe('connect', () => {
   it('asks Forge for credentials, letting its sign-in error through', async () => {
-    await expect(app.connect()).resolves.toEqual({ connected: true });
+    auth.hasCredentials.mockResolvedValue(false);
     const needsAuth = new Error('Authentication Required');
     auth.requestCredentials.mockRejectedValue(needsAuth);
     await expect(app.connect()).rejects.toBe(needsAuth);
+  });
+
+  it('succeeds without asking again once the user has consented', async () => {
+    // Forge calls connect a second time after the consent flow, and
+    // requestCredentials throws whether or not the user has a token.
+    auth.requestCredentials.mockRejectedValue(new Error('Authentication Required'));
+    await expect(app.connect()).resolves.toEqual({ connected: true });
+    expect(auth.requestCredentials).not.toHaveBeenCalled();
   });
 });
 

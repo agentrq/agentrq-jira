@@ -14,11 +14,11 @@ const { createJira } = await import('../src/jira.js');
 const ok = (body) => ({ ok: true, status: 200, json: async () => body });
 
 describe('createJira', () => {
-  it('reads an issue with the fields a task needs, as JSON', async () => {
+  it('reads an issue with its fields, their names and types, as JSON', async () => {
     const requestJira = vi.fn(async () => ok({ key: 'ABC-1' }));
     await expect(createJira(requestJira).getIssue('ABC-1')).resolves.toEqual({ key: 'ABC-1' });
     expect(requestJira).toHaveBeenCalledWith(
-      '/rest/api/3/issue/ABC-1?fields=summary%2Cdescription%2Cissuetype%2Cstatus%2Cpriority%2Creporter%2Cassignee%2Clabels%2Cattachment',
+      '/rest/api/3/issue/ABC-1?fields=*all%2C-comment%2C-worklog%2C-watches%2C-votes&expand=names,schema',
       { headers: { Accept: 'application/json' } },
     );
   });

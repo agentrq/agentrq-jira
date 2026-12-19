@@ -4,6 +4,7 @@
 
 import { adfToMarkdown } from './adf.js';
 import { attachmentList, mediaLinks } from './attachments.js';
+import { issueFields } from './fields.js';
 
 // A task's title is at most 255 characters, the size of its column.
 const MAX_TITLE = 255;
@@ -31,12 +32,14 @@ export function commentText(comment, media) {
 }
 
 // taskBody is the task's instructions: the issue's details, its description,
-// its attached files and every comment made so far. files are the images
-// picked to copy into the task and those copied; see attachmentList.
+// its other fields, its attached files and every comment made so far. files
+// are the images picked to copy into the task and those copied; see
+// attachmentList.
 export function taskBody(issue, comments, siteUrl, files = {}) {
   const f = issue.fields ?? {};
   const media = mediaLinks(f.attachment, files.copied);
   const url = issueURL(siteUrl, issue.key);
+  const more = issueFields(issue);
   const facts = [
     ['Type', f.issuetype?.name],
     ['Status', f.status?.name],
@@ -44,6 +47,7 @@ export function taskBody(issue, comments, siteUrl, files = {}) {
     ['Reporter', f.reporter?.displayName],
     ['Assignee', f.assignee?.displayName],
     ['Labels', (f.labels ?? []).join(', ')],
+    ...more.facts,
   ]
     .filter(([, v]) => v)
     .map(([k, v]) => `- ${k}: ${v}`);
@@ -51,6 +55,7 @@ export function taskBody(issue, comments, siteUrl, files = {}) {
   const out = [`Jira issue [${issue.key}](${url}): ${f.summary ?? ''}`.trim()];
   if (facts.length > 0) out.push(facts.join('\n'));
   out.push(`## Description\n\n${adfToMarkdown(f.description, { media }) || '_(no description)_'}`);
+  out.push(...more.sections.map(([k, v]) => `## ${k}\n\n${v}`));
   const list = attachmentList(f.attachment, files);
   if (list) out.push(list);
   if (comments.length > 0) {
