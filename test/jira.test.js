@@ -18,9 +18,16 @@ describe('createJira', () => {
     const requestJira = vi.fn(async () => ok({ key: 'ABC-1' }));
     await expect(createJira(requestJira).getIssue('ABC-1')).resolves.toEqual({ key: 'ABC-1' });
     expect(requestJira).toHaveBeenCalledWith(
-      '/rest/api/3/issue/ABC-1?fields=*all%2C-comment%2C-worklog%2C-attachment%2C-watches%2C-votes&expand=names,schema',
+      '/rest/api/3/issue/ABC-1?fields=*all%2C-comment%2C-worklog%2C-watches%2C-votes&expand=names,schema',
       { headers: { Accept: 'application/json' } },
     );
+  });
+
+  it("reads the issue's attached files", async () => {
+    const requestJira = vi.fn(async () => ok({ fields: { attachment: [{ id: '1' }] } }));
+    await expect(createJira(requestJira).getAttachments('ABC-1')).resolves.toEqual([{ id: '1' }]);
+    expect(requestJira.mock.calls[0][0]).toBe('/rest/api/3/issue/ABC-1?fields=attachment');
+    await expect(createJira(vi.fn(async () => ok({}))).getAttachments('ABC-1')).resolves.toEqual([]);
   });
 
   it('pages through every comment', async () => {
@@ -43,6 +50,14 @@ describe('createJira', () => {
     const noTotal = vi.fn(async () => ok({ comments: [{ id: '9' }] }));
     await expect(createJira(noTotal).getComments('A-1')).resolves.toEqual([{ id: '9' }]);
     expect(noTotal).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads an attached file's bytes as base64", async () => {
+    const requestJira = vi.fn(async () => ({ ok: true, status: 200, arrayBuffer: async () => new TextEncoder().encode('png!').buffer }));
+    await expect(createJira(requestJira).getAttachmentContent('10010')).resolves.toBe('cG5nIQ==');
+    expect(requestJira).toHaveBeenCalledWith('/rest/api/3/attachment/content/10010');
+    const refused = vi.fn(async () => ({ ok: false, status: 403 }));
+    await expect(createJira(refused).getAttachmentContent('7')).rejects.toThrow('Jira answered 403 for /rest/api/3/attachment/content/7.');
   });
 
   it('reports what Jira refused', async () => {

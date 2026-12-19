@@ -35,6 +35,16 @@ export function parseRPC(text) {
   }
 }
 
+function withFiles(payload, attachments) {
+  return attachments.length > 0 ? { ...payload, attachments } : payload;
+}
+
+// filesRefused says whether err is a server, older than the attachments
+// field, refusing it: its "bad payload: unknown field" error names it.
+export function filesRefused(err) {
+  return err instanceof AgentRQError && err.message.includes('unknown field "attachments"');
+}
+
 // createClient wraps fetchFn, the Forge provider's fetch (it adds the user's
 // token), in the three calls the app makes.
 export function createClient(fetchFn) {
@@ -79,12 +89,14 @@ export function createClient(fetchFn) {
       const out = await callTool('workspace', 'list', {});
       return (out.workspaces ?? []).map((w) => ({ id: w.id, name: w.name }));
     },
-    async createTask({ workspaceId, title, body, assignee }) {
-      const out = await callTool('task', 'create', { workspaceId, title, body, assignee });
+    // attachments, [{ filename, mimeType, data (base64) }], are sent only when
+    // there are any: a server older than them refuses the field.
+    async createTask({ workspaceId, title, body, assignee, attachments = [] }) {
+      const out = await callTool('task', 'create', withFiles({ workspaceId, title, body, assignee }, attachments));
       return out.task;
     },
-    async replyToTask({ workspaceId, taskId, text }) {
-      const out = await callTool('task', 'reply', { workspaceId, taskId, text });
+    async replyToTask({ workspaceId, taskId, text, attachments = [] }) {
+      const out = await callTool('task', 'reply', withFiles({ workspaceId, taskId, text }, attachments));
       return out.messageId;
     },
   };

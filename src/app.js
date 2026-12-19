@@ -2,6 +2,9 @@
 // This notice may not be modified or removed.
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { mediaNames } from './adf.js';
+import { filesRefused } from './agentrq.js';
+import { pickAttachments } from './attachments.js';
 import { commentID, commentReply, taskBody, taskTitle } from './task.js';
 
 export const ASSIGNEES = ['agent', 'human'];
@@ -36,6 +39,27 @@ function issueOf(context) {
 //   store:   { get, set, delete }, Forge's key-value store
 //   appUrl:  the AgentRQ web app, for links to tasks
 export function createApp({ auth, agentrq, jira, store, appUrl }) {
+  // download reads the picked files from Jira. One that cannot be read is
+  // left out, and the task's list says so; it does not stop the send.
+  async function download(picked) {
+    const read = await Promise.allSettled(picked.map((a) => jira.getAttachmentContent(a.id)));
+    const copied = picked.filter((_, i) => read[i].status === 'fulfilled');
+    const files = copied.map((a) => ({ filename: a.filename, mimeType: a.mimeType, data: read[picked.indexOf(a)].value }));
+    return { copied, files };
+  }
+
+  // withFiles makes a call that carries files, and makes it once more without
+  // them when the server is older than the field. build(copied) is the call's
+  // text for what is copied.
+  async function withFiles(call, build, { copied, files }) {
+    try {
+      return await call(build(copied), files);
+    } catch (err) {
+      if (files.length === 0 || !filesRefused(err)) throw err;
+      return call(build([]), []);
+    }
+  }
+
   async function sentRecord(context) {
     const issue = issueOf(context);
     const record = await store.get(sentKey(context.accountId, issue.id));
@@ -78,12 +102,14 @@ export function createApp({ auth, agentrq, jira, store, appUrl }) {
 
       const issue = await jira.getIssue(ref.key);
       const comments = (await jira.getComments(ref.key)).sort((a, b) => commentID(a) - commentID(b));
-      const task = await agentrq.createTask({
-        workspaceId,
-        title: taskTitle(issue),
-        body: taskBody(issue, comments, siteURL(context, issue)),
-        assignee,
-      });
+      const attachments = issue.fields?.attachment;
+      const names = [issue.fields?.description, ...comments.map((c) => c.body)].flatMap(mediaNames);
+      const picked = pickAttachments(attachments, names);
+      const task = await withFiles(
+        (body, files) => agentrq.createTask({ workspaceId, title: taskTitle(issue), body, assignee, attachments: files }),
+        (copied) => taskBody(issue, comments, siteURL(context, issue), { picked, copied }),
+        await download(picked),
+      );
       const record = {
         workspaceId,
         workspaceName: workspace.name,
@@ -107,14 +133,18 @@ export function createApp({ auth, agentrq, jira, store, appUrl }) {
       const fresh = (await jira.getComments(ref.key))
         .filter((c) => commentID(c) > record.lastCommentId)
         .sort((a, b) => commentID(a) - commentID(b));
+      // A file added with a comment is attached to the issue, so the list is
+      // read after the comments.
+      const attachments = fresh.length > 0 ? await jira.getAttachments(ref.key) : [];
       let posted = 0;
       for (const comment of fresh) {
         try {
-          await agentrq.replyToTask({
-            workspaceId: record.workspaceId,
-            taskId: record.taskId,
-            text: commentReply(ref.key, comment),
-          });
+          const picked = pickAttachments(attachments, mediaNames(comment.body), { namedOnly: true });
+          await withFiles(
+            (text, files) => agentrq.replyToTask({ workspaceId: record.workspaceId, taskId: record.taskId, text, attachments: files }),
+            (copied) => commentReply(ref.key, comment, attachments, copied),
+            await download(picked),
+          );
         } catch (err) {
           if (err.notFound) {
             // The task was deleted in AgentRQ: forget it, so the issue can be

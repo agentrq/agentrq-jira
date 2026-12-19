@@ -41,6 +41,8 @@ beforeEach(() => {
   jira = {
     getIssue: vi.fn(async () => ({ key: 'ABC-1', self: 'https://y.atlassian.net/rest/api/3/issue/10001', fields: { summary: 'Login fails' } })),
     getComments: vi.fn(async () => [comment(20, 'second'), comment(10, 'first')]),
+    getAttachments: vi.fn(async () => []),
+    getAttachmentContent: vi.fn(async (id) => `data-${id}`),
   };
   store = memoryStore();
   app = createApp({ auth, agentrq, jira, store, appUrl: APP_URL });
@@ -121,6 +123,64 @@ describe('send', () => {
     expect(store.data.get('sent:u1:10001')).toMatchObject({ taskId: 't1', lastCommentId: 20 });
   });
 
+  it("copies the issue's images into the task, and links what it cannot copy", async () => {
+    const description = { type: 'doc', content: [{ type: 'mediaSingle', content: [{ type: 'media', attrs: { type: 'file', alt: 'b.png' } }] }] };
+    jira.getIssue.mockResolvedValue({
+      key: 'ABC-1',
+      fields: {
+        summary: 'Login fails',
+        description,
+        attachment: [
+          { id: '1', filename: 'a.png', mimeType: 'image/png', size: 10, content: 'https://j/1' },
+          { id: '2', filename: 'b.png', mimeType: 'image/png', size: 10, content: 'https://j/2' },
+          { id: '3', filename: 'c.png', mimeType: 'image/png', size: 10, content: 'https://j/3' },
+        ],
+      },
+    });
+    jira.getAttachmentContent.mockImplementation(async (id) => {
+      if (id === '3') throw new Error('Jira answered 404.');
+      return `data-${id}`;
+    });
+    await app.send({ payload: { workspaceId: 'w1', assignee: 'agent' }, context });
+
+    const created = agentrq.createTask.mock.calls[0][0];
+    expect(created.attachments).toEqual([
+      { filename: 'b.png', mimeType: 'image/png', data: 'data-2' },
+      { filename: 'a.png', mimeType: 'image/png', data: 'data-1' },
+    ]);
+    expect(created.body).toContain('## Description\n\n_(b.png, attached to this task)_');
+    expect(created.body).toContain('- [c.png](https://j/3) (10 B), could not be copied: in Jira');
+  });
+
+  it('sends the task once more without its files to a server older than them', async () => {
+    jira.getIssue.mockResolvedValue({
+      key: 'ABC-1',
+      fields: { summary: 'x', attachment: [{ id: '1', filename: 'a.png', mimeType: 'image/png', size: 10, content: 'https://j/1' }] },
+    });
+    agentrq.createTask.mockRejectedValueOnce(new AgentRQError('create: bad payload: unknown field "attachments"; create takes {}'));
+    await expect(app.send({ payload: { workspaceId: 'w1', assignee: 'agent' }, context })).resolves.toMatchObject({ taskId: 't1' });
+
+    const [first, second] = agentrq.createTask.mock.calls.map((c) => c[0]);
+    expect(first.attachments).toHaveLength(1);
+    expect(second.attachments).toEqual([]);
+    expect(second.body).toContain('- [a.png](https://j/1) (10 B), could not be copied: in Jira');
+  });
+
+  it('sends nothing twice when the server refuses for another reason, or no files were sent', async () => {
+    jira.getIssue.mockResolvedValue({
+      key: 'ABC-1',
+      fields: { summary: 'x', attachment: [{ id: '1', filename: 'a.png', mimeType: 'image/png', size: 10, content: 'https://j/1' }] },
+    });
+    agentrq.createTask.mockRejectedValueOnce(new AgentRQError('rate limit exceeded'));
+    await expect(app.send({ payload: { workspaceId: 'w1', assignee: 'agent' }, context })).rejects.toThrow('rate limit exceeded');
+    expect(agentrq.createTask).toHaveBeenCalledTimes(1);
+
+    jira.getAttachmentContent.mockRejectedValue(new Error('Jira answered 500.'));
+    agentrq.createTask.mockRejectedValueOnce(new AgentRQError('bad payload: unknown field "attachments"'));
+    await expect(app.send({ payload: { workspaceId: 'w1', assignee: 'agent' }, context })).rejects.toThrow('unknown field');
+    expect(agentrq.createTask).toHaveBeenCalledTimes(2);
+  });
+
   it('links to the issue from its own address when the context has no site', async () => {
     jira.getComments.mockResolvedValue([]);
     const out = await app.send({
@@ -164,10 +224,41 @@ describe('sendNewComments', () => {
     expect(store.data.get('sent:u1:10001').lastCommentId).toBe(30);
   });
 
+  it('links a file in a new comment to the issue, reading its files once', async () => {
+    const withFile = comment(20, 'x');
+    withFile.body.content.push({ type: 'mediaSingle', content: [{ type: 'media', attrs: { type: 'file', alt: 'shot.png' } }] });
+    jira.getComments.mockResolvedValue([withFile, comment(30, 'third')]);
+    jira.getAttachments.mockResolvedValue([{ id: '5', filename: 'shot.png', content: 'https://x.atlassian.net/rest/api/3/attachment/content/5' }]);
+    await app.sendNewComments({ context });
+    expect(jira.getAttachments).toHaveBeenCalledTimes(1);
+    expect(jira.getAttachments).toHaveBeenCalledWith('ABC-1');
+    expect(agentrq.replyToTask.mock.calls[0][0].text).toContain('x\n\n[shot.png](https://x.atlassian.net/rest/api/3/attachment/content/5)');
+  });
+
+  it("copies a new comment's own images with its reply, and again without them for an older server", async () => {
+    const shot = (alt) => ({ type: 'mediaSingle', content: [{ type: 'media', attrs: { type: 'file', alt } }] });
+    const c = comment(20, 'look');
+    c.body.content.push(shot('new.png'));
+    jira.getComments.mockResolvedValue([c]);
+    jira.getAttachments.mockResolvedValue([
+      { id: '1', filename: 'old.png', mimeType: 'image/png', size: 10, content: 'https://j/1' },
+      { id: '2', filename: 'new.png', mimeType: 'image/png', size: 10, content: 'https://j/2' },
+    ]);
+    agentrq.replyToTask.mockRejectedValueOnce(new AgentRQError('reply: bad payload: unknown field "attachments"'));
+    await expect(app.sendNewComments({ context })).resolves.toMatchObject({ posted: 1 });
+
+    const [first, second] = agentrq.replyToTask.mock.calls.map((call) => call[0]);
+    expect(first.attachments).toEqual([{ filename: 'new.png', mimeType: 'image/png', data: 'data-2' }]);
+    expect(first.text).toContain('look\n\n_(new.png, attached to this task)_');
+    expect(second.attachments).toEqual([]);
+    expect(second.text).toContain('look\n\n[new.png](https://j/2)');
+  });
+
   it('posts nothing when there is nothing new', async () => {
     jira.getComments.mockResolvedValue([comment(10, 'first')]);
     await expect(app.sendNewComments({ context })).resolves.toMatchObject({ posted: 0, gone: false });
     expect(agentrq.replyToTask).not.toHaveBeenCalled();
+    expect(jira.getAttachments).not.toHaveBeenCalled();
   });
 
   it('keeps what it posted before a failure, so nothing is sent twice', async () => {
